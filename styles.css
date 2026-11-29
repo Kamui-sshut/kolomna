@@ -1776,3 +1776,10 @@ body {
 .human-check-caption{min-height:20px;margin:18px 0 0;color:#8296a7;font-size:12px}@keyframes human-dialog-in{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:480px){.human-check{padding:12px}.human-check-dialog{padding:34px 20px 27px;border-radius:22px}.human-slider{height:68px}.human-slider-thumb{width:56px;height:56px}.human-check-description{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.human-check-dialog{animation:none}.human-slider-thumb{transition:none}}
+
+
+/* iOS Safari touch support for the native range control. */
+.human-slider, .human-slider input { touch-action:none; -webkit-user-select:none; user-select:none; }
+.human-slider input { -webkit-appearance:none; appearance:none; -webkit-tap-highlight-color:transparent; }
+.human-slider input::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:64px; height:64px; border:0; background:transparent; }
+@media(max-width:480px) { .human-slider input::-webkit-slider-thumb { width:56px; height:56px; } }
