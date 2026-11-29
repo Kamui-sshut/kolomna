@@ -309,43 +309,48 @@
   });
 
 
-  // iOS Safari-safe confirmation for phone and external links.
+  // Human check: reset every time; close the dialog before dispatching an action.
   const humanModal = $("humanCheck"), humanSlider = $("humanSlider"), humanSliderInput = $("humanSliderInput");
   const humanSliderThumb = humanSlider?.querySelector(".human-slider-thumb"), humanSliderLabel = $("humanSliderLabel"), humanCaption = $("humanCheckCaption");
   let pendingHumanUrl = null, humanModalOpener = null, humanCompleted = false;
   const resetHumanSlider = () => {
     humanCompleted = false;
-    if (humanSliderInput) { humanSliderInput.value = "0"; humanSliderInput.defaultValue = "0"; humanSliderInput.disabled = false; }
+    if (humanSliderInput) { humanSliderInput.disabled = false; humanSliderInput.value = "0"; humanSliderInput.defaultValue = "0"; }
     if (humanSliderThumb) humanSliderThumb.style.left = "5px";
     humanSlider?.classList.remove("is-success");
     if (humanSliderLabel) humanSliderLabel.textContent = "Проведите вправо";
     if (humanCaption) humanCaption.textContent = "Защита от автоматических переходов";
   };
-  const closeHumanCheck = () => {
+  const hideHumanModal = () => {
     if (!humanModal) return;
-    humanModal.classList.remove("is-open"); humanModal.setAttribute("aria-hidden", "true");
-    document.body.style.overflow = ""; pendingHumanUrl = null; resetHumanSlider();
+    humanModal.classList.remove("is-open");
+    humanModal.setAttribute("aria-hidden", "true");
+    humanModal.style.display = "none";
+    document.body.style.overflow = "";
+  };
+  const closeHumanCheck = () => {
+    hideHumanModal(); pendingHumanUrl = null; resetHumanSlider();
     humanModalOpener?.focus?.();
   };
   const openHumanCheck = (url, opener) => {
     if (!humanModal) { window.location.href = url; return; }
     resetHumanSlider();
+    humanModal.style.display = "";
     pendingHumanUrl = url; humanModalOpener = opener;
-    humanModal.classList.add("is-open"); humanModal.setAttribute("aria-hidden", "false");
+    humanModal.classList.add("is-open");
+    humanModal.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
   };
   const completeHumanCheck = () => {
     if (humanCompleted || !pendingHumanUrl) return;
     humanCompleted = true;
-    const destination = pendingHumanUrl; pendingHumanUrl = null;
-    humanSlider?.classList.add("is-success");
-    if (humanSliderLabel) humanSliderLabel.textContent = "Проверка пройдена";
-    if (humanCaption) humanCaption.textContent = "Готово! Выполняем действие…";
-    if (humanSliderInput) humanSliderInput.disabled = true;
-    document.body.style.overflow = "";
-    humanModal?.classList.remove("is-open"); humanModal?.setAttribute("aria-hidden", "true");
-    // Run navigation directly in the slider gesture handler. iOS Safari may
-    // block tel: navigation deferred through setTimeout or a Promise.
+    const destination = pendingHumanUrl;
+    pendingHumanUrl = null;
+    // Close and reset immediately so an unsupported tel: handler on desktop
+    // cannot leave a green, completed dialog on screen.
+    hideHumanModal();
+    resetHumanSlider();
+    // Keep the action in the same user interaction for iOS Safari.
     window.location.href = destination;
   };
   const updateHumanSlider = () => {
