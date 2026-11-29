@@ -309,48 +309,64 @@
   });
 
 
-  // Клиентское подтверждение перед звонками и внешними ссылками.
-  // Это дополнительный барьер интерфейса, не полноценная CAPTCHA.
+  // iOS Safari-safe confirmation for phone and external links.
   const humanModal = $("humanCheck"), humanSlider = $("humanSlider"), humanSliderInput = $("humanSliderInput");
   const humanSliderThumb = humanSlider?.querySelector(".human-slider-thumb"), humanSliderLabel = $("humanSliderLabel"), humanCaption = $("humanCheckCaption");
-  let pendingHumanUrl = null, humanModalOpener = null, humanVerified = false;
-  const closeHumanCheck = () => {
-    if (!humanModal) return;
-    humanModal.classList.remove("is-open"); humanModal.setAttribute("aria-hidden", "true"); document.body.style.overflow = "";
-    pendingHumanUrl = null; humanVerified = false;
-    if (humanSliderInput) humanSliderInput.value = "0";
+  let pendingHumanUrl = null, humanModalOpener = null, humanCompleted = false;
+  const resetHumanSlider = () => {
+    humanCompleted = false;
+    if (humanSliderInput) { humanSliderInput.value = "0"; humanSliderInput.defaultValue = "0"; humanSliderInput.disabled = false; }
     if (humanSliderThumb) humanSliderThumb.style.left = "5px";
     humanSlider?.classList.remove("is-success");
     if (humanSliderLabel) humanSliderLabel.textContent = "Проведите вправо";
     if (humanCaption) humanCaption.textContent = "Защита от автоматических переходов";
+  };
+  const closeHumanCheck = () => {
+    if (!humanModal) return;
+    humanModal.classList.remove("is-open"); humanModal.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = ""; pendingHumanUrl = null; resetHumanSlider();
     humanModalOpener?.focus?.();
   };
   const openHumanCheck = (url, opener) => {
     if (!humanModal) { window.location.href = url; return; }
+    resetHumanSlider();
     pendingHumanUrl = url; humanModalOpener = opener;
-    humanModal.classList.add("is-open"); humanModal.setAttribute("aria-hidden", "false"); document.body.style.overflow = "hidden";
-    window.setTimeout(() => humanSliderInput?.focus(), 40);
+    humanModal.classList.add("is-open"); humanModal.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
   };
   const completeHumanCheck = () => {
-    if (humanVerified || !pendingHumanUrl) return;
-    humanVerified = true; humanSlider?.classList.add("is-success");
+    if (humanCompleted || !pendingHumanUrl) return;
+    humanCompleted = true;
+    const destination = pendingHumanUrl; pendingHumanUrl = null;
+    humanSlider?.classList.add("is-success");
     if (humanSliderLabel) humanSliderLabel.textContent = "Проверка пройдена";
     if (humanCaption) humanCaption.textContent = "Готово! Выполняем действие…";
-    const destination = pendingHumanUrl; pendingHumanUrl = null;
-    window.setTimeout(() => { document.body.style.overflow = ""; humanModal?.classList.remove("is-open"); humanModal?.setAttribute("aria-hidden", "true"); window.location.assign(destination); }, 420);
+    if (humanSliderInput) humanSliderInput.disabled = true;
+    document.body.style.overflow = "";
+    humanModal?.classList.remove("is-open"); humanModal?.setAttribute("aria-hidden", "true");
+    // Run navigation directly in the slider gesture handler. iOS Safari may
+    // block tel: navigation deferred through setTimeout or a Promise.
+    window.location.href = destination;
   };
-  humanSliderInput?.addEventListener("input", () => {
-    const value = Number(humanSliderInput.value), width = humanSlider?.clientWidth || 300, thumb = humanSliderThumb?.offsetWidth || 64;
+  const updateHumanSlider = () => {
+    if (!humanSliderInput || humanCompleted) return;
+    const value = Number(humanSliderInput.value) || 0;
+    const width = humanSlider?.getBoundingClientRect().width || 300;
+    const thumb = humanSliderThumb?.getBoundingClientRect().width || 64;
     const maxLeft = Math.max(5, width - thumb - 5);
-    if (humanSliderThumb) humanSliderThumb.style.left = `${5 + (maxLeft - 5) * value / 100}px`;
+    if (humanSliderThumb) humanSliderThumb.style.left = `${5 + (maxLeft - 5) * Math.min(100, Math.max(0, value)) / 100}px`;
     if (value >= 96) completeHumanCheck();
-  });
+  };
+  humanSliderInput?.addEventListener("input", updateHumanSlider, { passive: true });
+  humanSliderInput?.addEventListener("change", updateHumanSlider);
   humanModal?.querySelectorAll("[data-human-close]").forEach(el => el.addEventListener("click", closeHumanCheck));
   document.addEventListener("keydown", event => { if (event.key === "Escape" && humanModal?.classList.contains("is-open")) closeHumanCheck(); });
   document.addEventListener("click", event => {
     const link = event.target.closest("a[href]");
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const raw = link.getAttribute("href") || "", isPhone = /^tel:/i.test(raw); let isExternal = false;
+    const raw = link.getAttribute("href") || "";
+    const isPhone = /^tel:/i.test(raw);
+    let isExternal = false;
     try { const parsed = new URL(raw, window.location.href); isExternal = /^https?:$/.test(parsed.protocol) && parsed.origin !== window.location.origin; } catch (_) {}
     if (!isPhone && !isExternal) return;
     event.preventDefault(); event.stopPropagation(); openHumanCheck(link.href, link);
