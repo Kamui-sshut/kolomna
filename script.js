@@ -377,6 +377,27 @@
     event.preventDefault(); event.stopPropagation(); openHumanCheck(link.href, link);
   }, true);
 
+  // Also reset after returning from the Phone app (Safari may restore the page from BFCache).
+  const resetWhenReturned = () => {
+    if (!humanModal?.classList.contains("is-open")) {
+      pendingHumanUrl = null;
+      humanModal?.style.removeProperty("display");
+      resetHumanSlider();
+    }
+  };
+  window.addEventListener("pageshow", resetWhenReturned);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") resetWhenReturned();
+  });
+  window.addEventListener("focus", resetWhenReturned);
+  // A fresh tap on any protected link always starts from a clean state.
+  document.addEventListener("pointerdown", event => {
+    const link = event.target.closest("a[href]");
+    if (!link) return;
+    const href = link.getAttribute("href") || "";
+    if (/^tel:/i.test(href)) resetHumanSlider();
+  }, true);
+
   // Плавное появление элементов; не запускаем анимации при prefers-reduced-motion.
   if (!reducedMotion && "IntersectionObserver" in window) {
     const items = document.querySelectorAll(".section-head,.service-card,.advantages-title,.adv-item,.gallery-feature,.contact-layout,.contact-card,.fleet-card,.arrival-prep");
